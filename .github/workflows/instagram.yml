@@ -1,0 +1,50 @@
+name: Instagram – Terapie hravě
+
+on:
+  schedule:
+    # Každý den 17:07–20:37 UTC (= kolem 18–22 h v Praze, v létě i v zimě).
+    # Skript zveřejní jen příspěvek, jehož termín (20:00 pražského času) už nastal.
+    - cron: "7,37 17-20 * * *"
+  workflow_dispatch:
+    inputs:
+      rezim:
+        description: "test = jen ověřit spojení · publikovat-ted = zveřejnit další příspěvek hned · nanecisto = ukázat, co by se stalo"
+        type: choice
+        options: [test, nanecisto, publikovat-ted]
+        default: test
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+
+jobs:
+  zverejnit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Zveřejnit příspěvek na řadě
+        run: python3 scripts/publish.py
+        env:
+          MODE: ${{ github.event.inputs.rezim || 'plan' }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ vars.IG_USER_ID }}
+          FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+          FACEBOOK: ${{ vars.FACEBOOK || '1' }}
+          IG_USERNAME: terapiehrave.cz
+          FB_PAGE_MATCH: terapie
+
+      - name: Zapsat zveřejněný příspěvek
+        if: always()
+        run: |
+          if ! git diff --quiet -- odeslano.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add odeslano.json
+            git commit -m "Instagram: zveřejněn další příspěvek"
+            git push
+          fi
